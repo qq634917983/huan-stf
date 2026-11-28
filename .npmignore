@@ -29,6 +29,8 @@
 /tools/ios-prototype/test/
 /doc/ios-media/
 /tmp/
+/.stf/
+/.workbuddy/
 /tsconfig.json
 /webpack.config.mts
 /doc/automation-media/

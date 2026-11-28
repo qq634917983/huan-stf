@@ -16,6 +16,14 @@ Promise.longStackTraces()
 var _argv = yargs(hideBin(process.argv))
   .usage('Usage: $0 <command> [options]')
   .strict()
+  .option('adb-path', {
+    type: 'string', describe: 'ADB executable path (overrides project configuration).'
+  })
+  .middleware(function(argv) {
+    if (typeof argv.adbPath === 'string') {
+      process.env.STF_ADB_PATH = argv.adbPath
+    }
+  })
   .command(require('./api/index.js'))
   .command(require('./app/index.js'))
   .command(require('./coordinator/index.js'))
@@ -31,6 +39,7 @@ var _argv = yargs(hideBin(process.argv))
   .command(require('./generate-fake-user/index.js'))
   .command(require('./generate-fake-group/index.js'))
   .command(require('./local/index.js'))
+  .command(require('./init/index.js'))
   .command(require('./log-rethinkdb/index.js'))
   .command(require('./migrate/index.js'))
   .command(require('./notify-hipchat/index.js'))

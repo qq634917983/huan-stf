@@ -1,5 +1,16 @@
 <img src="https://raw.githubusercontent.com/DeviceFarmer/stf/master/res/common/logo/exports/STF-128.png" style="width:100px;height:100px;" alt="STF">
 
+# huan-stf
+
+这是 [qq634917983/huan-stf](https://github.com/qq634917983/huan-stf) 维护的 STF 衍生版本，基于 [DeviceFarmer/STF](https://github.com/DeviceFarmer/stf)。保留原有版权和 Apache-2.0 许可证，主要增加网页添加设备、项目级 ADB 初始化和管理员网页重启功能。
+
+- [本版本与原版的区别](doc/huan-stf-differences.md)
+- [添加设备、ADB 配置与重启说明](doc/add-devices.md)
+
+源码初始化与启动：`npm ci` → `npm run init` → `npm run local`。首次执行 `npm run init` 会检测 ADB，缺失时下载官方平台工具；RethinkDB 等其他依赖仍需按下文配置。
+
+下面保留原版 STF 的项目说明。
+
 [![Build Status](https://travis-ci.org/DeviceFarmer/stf.svg?branch=master&status=created)](https://travis-ci.org/github/DeviceFarmer/stf)
 [![Docker Pulls](https://img.shields.io/docker/pulls/devicefarmer/stf.svg)](https://hub.docker.com/r/devicefarmer/stf/)
 [![npm](https://img.shields.io/npm/v/@devicefarmer/stf)](https://www.npmjs.com/package/@devicefarmer/stf)
@@ -188,6 +199,15 @@ npm ci
 ```
 
 `npm ci` installs exactly the versions recorded in `package-lock.json`, as CI and the Docker image do. `npm install` works as well; it also updates `package-lock.json` when `package.json` asks for something the lockfile does not have.
+
+Initialize ADB before starting the source checkout:
+
+```sh
+npm run init
+npm run local
+```
+
+Initialization finds an existing ADB or downloads official Android Platform Tools into `.stf/`, then saves the executable path in `.stf/adb.json`. Windows and Linux x64 use the same command. On Linux ARM64, install ADB with your system package manager and configure it with `node lib/cli/index.js init --adb-path /usr/bin/adb`. Linux USB access also requires appropriate udev rules and user permissions. To override the saved path, use `--adb-path` or `STF_ADB_PATH`. See [device connection setup](doc/add-devices.md) for details.
 
 Then compile the TypeScript sources in `lib/`, which `bin/stf` runs from:
 

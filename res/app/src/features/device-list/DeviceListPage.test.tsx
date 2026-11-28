@@ -13,6 +13,20 @@ vi.mock('@/core/devices/store', async() => {
 })
 vi.mock('@/core/socket', () => ({emit: vi.fn()}))
 
+it('opens device connection options from the plus button', () => {
+  renderPage()
+  fireEvent.click(screen.getByRole('button', {name: '添加设备'}))
+  expect(screen.getByRole('dialog', {name: '添加设备'})).toBeTruthy()
+  expect(screen.getByRole('radio', {name: 'IP 直连'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', {name: '配对码'}))
+  expect(screen.getByLabelText(/六位配对码/)).toBeTruthy()
+  expect(screen.getByLabelText(/配对 IP 和端口/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', {name: 'USB'}))
+  expect(screen.getByRole('button', {name: '检测 USB 设备'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', {name: '扫码连接'}))
+  expect(screen.getByRole('button', {name: '生成配对二维码'})).toBeTruthy()
+})
+
 afterEach(() => {
   cleanup()
   useSettingsStore.setState({settings: {}})

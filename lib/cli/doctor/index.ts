@@ -6,6 +6,7 @@ import {createRequire} from 'module'
 import type {Argv} from 'yargs'
 import type {SpawnOptionsWithoutStdio} from 'child_process'
 import type Bluebird from 'bluebird'
+import {resolveAdbPath} from '../../util/adb-config.js'
 
 var require = createRequire(import.meta.url)
 
@@ -185,7 +186,7 @@ var handler = function() {
 
   function checkADB() {
     return check('ADB', function(checker) {
-      return checker.call('adb', ['version'])
+      return checker.call(resolveAdbPath(), ['version'])
         .then(checker.extract('version', /Android Debug Bridge version ([^\s]+)/))
         .then(checker.version(pkg.externalDependencies.adb))
     })

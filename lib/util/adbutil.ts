@@ -4,6 +4,7 @@
 
 import Bluebird from 'bluebird'
 import adbkit from '@devicefarmer/adbkit'
+import {resolveAdbPath} from './adb-config.js'
 import type {
   Client
 , DeviceClient
@@ -66,9 +67,10 @@ interface AdbWrapper {
 export default function(options?: AdbOptions): AdbWrapper {
   return {
     client: typeof options === 'undefined' ?
-      adbkit.Adb.createClient() :
+      adbkit.Adb.createClient({bin: resolveAdbPath()}) :
       adbkit.Adb.createClient({
-        host: options.adbHost
+        bin: resolveAdbPath()
+      , host: options.adbHost
       , port: options.adbPort
       })
   , Keycode: adbkit.KeyCodes

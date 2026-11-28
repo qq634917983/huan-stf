@@ -13,6 +13,10 @@ var builder = function(yargs: Argv) {
   var y = yargs
     .env('STF_APP')
     .strict()
+    .option('adb-host', {
+      type: 'string', default: '127.0.0.1', describe: 'ADB server used to add devices.'
+    })
+    .option('adb-port', {type: 'number', default: 5037, describe: 'ADB server port.'})
     .option('auth-url', {
       alias: 'a'
     , describe: 'URL to the auth unit.'
@@ -61,6 +65,8 @@ var builder = function(yargs: Argv) {
 var handler = function(argv: CommandArgv<typeof builder>) {
   return require('../../units/app/index.js').default({
     port: argv.port
+  , adbHost: argv.adbHost
+  , adbPort: argv.adbPort
   , secret: argv.secret
   , ssid: argv.ssid
   , authUrl: argv.authUrl

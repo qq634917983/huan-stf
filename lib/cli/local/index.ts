@@ -7,6 +7,7 @@ import type {Argv} from 'yargs'
 import type {CommandArgv} from '../../types/cli.js'
 import {prepareLocalIos} from '../../units/ios-provider/local.js'
 import cookieutil from '../../util/cookieutil.js'
+import {checkAdb, resolveAdbPath} from '../../util/adb-config.js'
 
 var require = createRequire(import.meta.url)
 
@@ -37,11 +38,9 @@ var builder = function(yargs: Argv) {
     })
     .option('allow-remote', {
       alias: 'R'
-    , describe: 'Whether to allow remote devices in STF. Highly ' +
-        'unrecommended due to almost unbelievable slowness on the ADB side ' +
-        'and duplicate device issues when used locally while having a ' +
-        'cable connected at the same time.'
+    , describe: 'Allow network devices, including devices added from the device page.'
     , type: 'boolean'
+    , default: true
     })
     .option('api-port', {
       describe: 'The port the api unit should run at.'
@@ -385,7 +384,10 @@ var handler = async function(argv: CommandArgv<typeof builder>) {
     }
   }
 
-  function run() {
+  function run(): import('bluebird')<void> {
+    process.env.STF_LOCAL_RESTART = ios ? '0' : '1'
+    let restarting = false
+    let restartShutdown: ReturnType<typeof shutdown> | null = null
     var cookieArgs: CliArg[] = argv.cookieSameSite ?
       ['--cookie-same-site', argv.cookieSameSite] :
       []
@@ -444,6 +446,8 @@ var handler = async function(argv: CommandArgv<typeof builder>) {
     , procutil.fork(path.resolve(import.meta.dirname, '..'), [
           'app'
         , '--port', argv.appPort
+        , '--adb-host', argv.adbHost
+        , '--adb-port', argv.adbPort
         , '--secret', argv.authSecret
         , '--auth-url', argv.authUrl || util.format(
             'http://%s:%d/auth/%s/'
@@ -561,20 +565,46 @@ var handler = async function(argv: CommandArgv<typeof builder>) {
       })])
     }
 
-    process.on('SIGINT', function() {
+    function onProjectMessage(message: unknown) {
+      if (!ios && !restarting && message && typeof message === 'object' &&
+          'type' in message && message.type === 'stf:restart-project') {
+        restarting = true
+        log.info('Restarting project services at the request of the web application')
+        restartShutdown = shutdown()
+      }
+    }
+    for (const proc of procs) {
+      proc.onMessage(onProjectMessage)
+    }
+
+    function onInterrupt() {
       log.info('Received SIGINT, waiting for processes to terminate')
       ios?.stop()
-    })
+    }
+    process.on('SIGINT', onInterrupt)
 
-    process.on('SIGTERM', function() {
+    function onTerminate() {
       log.info('Received SIGTERM, waiting for processes to terminate')
       ios?.stop()
-    })
+    }
+    process.on('SIGTERM', onTerminate)
+
+    function removeSignalListeners() {
+      process.removeListener('SIGINT', onInterrupt)
+      process.removeListener('SIGTERM', onTerminate)
+    }
 
     return Promise.all(procs)
       .then(function() {
+        if (restarting) {
+          return Promise.resolve(restartShutdown).then(function() {
+            removeSignalListeners()
+            return run()
+          })
+        }
         return shutdown().then(() => process.exit(0))
       })
+      .finally(removeSignalListeners)
       .catch(function(err) {
         log.fatal('Child process had an error', err.stack)
         return shutdown()
@@ -585,6 +615,12 @@ var handler = async function(argv: CommandArgv<typeof builder>) {
   }
 
   try {
+    if ((argv.provider as string | false) !== false) {
+      const adbPath = resolveAdbPath()
+      await checkAdb(adbPath)
+      process.env.STF_ADB_PATH = adbPath
+      log.info('Using ADB: %s', adbPath)
+    }
     await procutil.fork(path.resolve(import.meta.dirname, '..'), ['migrate'])
     return await run()
   }

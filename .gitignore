@@ -13,6 +13,8 @@
 /rethinkdb_data/
 /temp/
 /tmp/
+/.stf/
+/.workbuddy/
 # Only the root lockfile is tracked.
 package-lock.json
 !/package-lock.json

@@ -27,6 +27,8 @@ import deviceIconMiddleware from './middleware/device-icons.js'
 import browserIconMiddleware from './middleware/browser-icons.js'
 import appstoreIconMiddleware from './middleware/appstore-icons.js'
 import entryStatic from './middleware/entry-static.js'
+import {deviceConnections} from './device-connections.js'
+import {projectControl} from './project-control.js'
 
 import markdownServe from 'markdown-serve'
 
@@ -34,6 +36,8 @@ var require = createRequire(import.meta.url)
 var packageJson = require('../../../package.json')
 
 interface AppOptions extends CookieUnitOptions {
+  adbHost?: string
+  adbPort?: number
   port: number
   secret: string
   ssid: string
@@ -129,6 +133,15 @@ export default function(options: AppOptions) {
   })
 
   app.disable('x-powered-by')
+
+  app.use('/app/api/v1/project', projectControl(
+    process.env.STF_LOCAL_RESTART === '1' && !!process.send
+    , () => process.send?.({type: 'stf:restart-project'})
+  ))
+
+  app.use('/app/api/v1/device-connections', deviceConnections({
+    adbHost: options.adbHost || '127.0.0.1', adbPort: options.adbPort || 5037
+  }))
 
   app.get('/', function(req, res) {
     res.render('index')

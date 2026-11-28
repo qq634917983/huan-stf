@@ -34,6 +34,7 @@ import {useSetting, useSettingsStore} from '@/core/settings'
 import {acceptAdbKey} from '@/core/user'
 import {usersApi} from '@/core/users-api'
 import {ColorSchemeToggle} from './ColorSchemeToggle'
+import {RestartProjectButton} from './RestartProjectButton'
 import {basicMode, useAdminMode, usePlatform, useStandalone} from './modes'
 import {closeSocketDisconnected, openAddAdbKey, openSocketDisconnected, openVersionUpdate} from './modals'
 import {queryClient} from './Providers'
@@ -335,6 +336,7 @@ export function AppLayout() {
               </ActionIcon>
             </Tooltip>
             <ColorSchemeToggle />
+            <RestartProjectButton />
             <Tooltip label={t('Logout')}>
               <ActionIcon
                 variant='subtle'

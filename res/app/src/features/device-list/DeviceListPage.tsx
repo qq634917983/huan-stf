@@ -1,8 +1,9 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
-import {Center, CloseButton, Group, Loader, Modal, SegmentedControl, TextInput} from '@mantine/core'
+import {ActionIcon, Center, CloseButton, Group, Loader, Modal, SegmentedControl, TextInput} from '@mantine/core'
 import {DeviceImage, deviceImageUrl} from '@/ui/DeviceImage'
 import {useDebouncedValue, useReducedMotion} from '@mantine/hooks'
-import {IconLayoutGrid, IconList, IconSearch, IconSitemap} from '@tabler/icons-react'
+import {IconLayoutGrid, IconList, IconPlus, IconSearch, IconSitemap} from '@tabler/icons-react'
+import {AddDeviceModal} from './AddDeviceModal'
 import {useDateFormat} from '@/core/date-format'
 import {useDevices} from '@/core/devices/store'
 import type {Device} from '@/core/devices/types'
@@ -47,6 +48,7 @@ export default function DeviceListPage() {
   const [query] = useDebouncedValue(search, 150)
   const [photo, setPhoto] = useState<Device | null>(null)
   const [customizeOpened, setCustomizeOpened] = useState(false)
+  const [addOpened, setAddOpened] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion(undefined, {getInitialValueInEffect: false})
@@ -223,6 +225,9 @@ export default function DeviceListPage() {
             />
           )}
         </Group>
+        <ActionIcon aria-label='添加设备' title='添加设备' onClick={() => setAddOpened(true)} variant='filled' size='lg'>
+          <IconPlus size={20} />
+        </ActionIcon>
         <datalist id='searchFields'>
           {columns.map((column) => (
             <option key={column.name} value={`${column.name}: `}>
@@ -252,6 +257,7 @@ export default function DeviceListPage() {
           />
         )}
       </Modal>
+      <AddDeviceModal opened={addOpened} onClose={() => setAddOpened(false)} />
     </div>
   )
 }

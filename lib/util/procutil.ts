@@ -21,6 +21,7 @@ class ExitError extends Error {
 
 interface ForkPromise extends Promise<number | null> {
   stop(): Promise<Promise.Inspection<number | null>>
+  onMessage(listener: (message: unknown) => void): void
 }
 
 // Export
@@ -35,6 +36,7 @@ var fork = function(filename: string, args: string[]) {
     reject_ = reject
   })
   var proc = cp.fork.apply(cp, arguments as unknown as [string, string[]])
+  let stopping = false
 
   function sigintListener() {
     proc.kill('SIGINT')
@@ -53,7 +55,7 @@ var fork = function(filename: string, args: string[]) {
   })
 
   proc.on('exit', function(code, signal) {
-    if (signal) {
+    if (signal || stopping) {
       resolve_(code)
     }
     else if (code! > 0 && code !== 130 && code !== 143) {
@@ -71,8 +73,25 @@ var fork = function(filename: string, args: string[]) {
     }) as ForkPromise
 
   wrappedPromise.stop = function() {
-    proc.kill()
+    stopping = true
+    if (process.platform === 'win32' && proc.pid && proc.exitCode === null &&
+        proc.signalCode === null) {
+      // Windows signals do not run Node shutdown hooks. Stop the entire tree so
+      // provider-owned device processes do not retain ports after a restart.
+      const args = ['/PID', String(proc.pid), '/T', '/F']
+      cp.execFile('taskkill', args, {windowsHide: true}, (err) => {
+        if (err && proc.exitCode === null && proc.signalCode === null) {
+          proc.kill()
+        }
+      })
+    }
+    else {
+      proc.kill()
+    }
     return wrappedPromise.reflect()
+  }
+  wrappedPromise.onMessage = function(listener) {
+    proc.on('message', listener)
   }
 
   return wrappedPromise
