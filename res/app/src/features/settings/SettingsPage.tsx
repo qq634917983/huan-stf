@@ -21,6 +21,7 @@ import GeneralSettings from './general/GeneralSettings'
 import GroupsSettings from './groups/GroupsSettings'
 import KeysSettings from './keys/KeysSettings'
 import UsersSettings from './users/UsersSettings'
+import AccountsSettings from './accounts/AccountsSettings'
 import classes from './SettingsPage.module.css'
 
 interface SettingsTab {
@@ -35,6 +36,7 @@ const settingsTabsKey = 'SettingsTabs'
 
 const settingsTabs: SettingsTab[] = [
   {id: 'general', title: gettext('General'), icon: IconAdjustmentsHorizontal, component: GeneralSettings}
+  , {id: 'accounts', title: gettext('账号管理'), icon: IconUser, component: AccountsSettings}
   , {id: 'keys', title: gettext('Keys'), icon: IconKey, component: KeysSettings}
   , {id: 'groups', title: gettext('Groups'), icon: IconLayoutGrid, component: GroupsSettings}
   , {id: 'devices', title: gettext('Devices'), icon: IconDeviceMobile, component: DevicesSettings, adminOnly: true}

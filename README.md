@@ -2,14 +2,48 @@
 
 # huan-stf
 
-这是 [qq634917983/huan-stf](https://github.com/qq634917983/huan-stf) 维护的 STF 衍生版本，基于 [DeviceFarmer/STF](https://github.com/DeviceFarmer/stf)。保留原有版权和 Apache-2.0 许可证，主要增加网页添加设备、项目级 ADB 初始化和管理员网页重启功能。
+这是 [qq634917983/huan-stf](https://github.com/qq634917983/huan-stf) 维护的 STF 衍生版本，基于 [DeviceFarmer/STF](https://github.com/DeviceFarmer/stf)。保留原有版权和 Apache-2.0 许可证，主要增加网页添加设备、项目级 ADB 初始化、用户名密码登录和登录用户网页重启功能。
 
 - [本版本与原版的区别](doc/huan-stf-differences.md)
 - [添加设备、ADB 配置与重启说明](doc/add-devices.md)
+- [用户名密码账号管理](doc/local-accounts.md)
 
-源码初始化与启动：`npm ci` → `npm run init` → `npm run local`。首次执行 `npm run init` 会检测 ADB，缺失时下载官方平台工具；RethinkDB 等其他依赖仍需按下文配置。
+## 当前版本的修改
 
-下面保留原版 STF 的项目说明。
+| 功能 | 当前行为 |
+| --- | --- |
+| 添加设备 | 设备页面右上角“+”：USB 检测、局域网 IPv4 直连、六位配对码、手机扫描二维码配对 |
+| ADB 初始化 | 自动查找已有 ADB，缺失时下载官方 Platform Tools；Windows、Linux 使用统一配置入口 |
+| 局域网访问 | 默认检测服务器局域网 IPv4，网页入口监听 `0.0.0.0:7100`，登录跳转与设备连接使用对外地址 |
+| 用户名密码登录 | 替换默认 mock 的姓名加邮箱登录；使用 scrypt 加盐哈希，保留原有账号身份和设备权限 |
+| 网页账号管理 | 设置 → 账号管理：所有用户可修改自己的用户名、密码；管理员可创建普通账号、修改其他账号及重置密码 |
+| 网页重启 | 上边栏退出左侧的重启按钮供所有已登录用户使用；重启本地 Android 服务并在网页服务恢复后刷新 |
+
+## 当前版本快速开始
+
+先按原版要求安装依赖，并启动 RethinkDB。在源码根目录执行：
+
+```sh
+npm ci
+npm run init
+node lib/cli/index.js migrate
+node lib/cli/index.js account --bootstrap
+npm run local
+```
+
+首次执行 `npm run init` 会检测 ADB，缺失时下载官方平台工具。账号初始化将已有用户的初始用户名、随机密码保存在本机 `.stf/initial-accounts.txt`，重复初始化不会重置已有密码。不要上传该文件或 `.stf/` 目录。默认管理员的登录用户名通常为 `administrator`，以本机生成的凭据文件为准。
+
+浏览器访问 `http://服务器局域网IP:7100/`。多网卡环境可指定地址：
+
+```sh
+npm run local -- --public-ip 192.168.1.100
+```
+
+局域网防火墙需允许 TCP 7100、7110、7400–7700。Windows 可在管理员 PowerShell 中运行 `tools/enable-lan-firewall.ps1`；该脚本仅允许本地子网访问。Linux ARM64 等不能使用官方 Linux x64 包的平台，可以用系统安装的 ADB 并通过 `init --adb-path /usr/bin/adb` 配置。
+
+无线配对要求 Android 11+；扫码还要求可用的 mDNS。网页重启目前支持 `stf local` Android 部署，独立服务、分布式和 iOS 部署由原服务管理器重启。电脑重启后，已有的手工 ADB 网络连接不保证自动恢复，可通过网页“+”重新连接。
+
+下面保留原版 STF 的基本介绍和项目文档。涉及本版本的本地登录、初始化和局域网默认值时，以上说明及链接文档优先；原版 Android 控制、React/Mantine 界面和实验性 iOS 支持不作为本版本新增功能宣称。
 
 [![Build Status](https://travis-ci.org/DeviceFarmer/stf.svg?branch=master&status=created)](https://travis-ci.org/github/DeviceFarmer/stf)
 [![Docker Pulls](https://img.shields.io/docker/pulls/devicefarmer/stf.svg)](https://hub.docker.com/r/devicefarmer/stf/)

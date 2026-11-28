@@ -31,8 +31,8 @@ util.inherits(ValidationError, Error)
 
 var validators = {
   mockLoginValidator: [
-    body('name', 'Invalid name').not().isEmpty()
-  , body('email', 'Invalid email').isEmail()
+    body('username', 'Invalid username').isString().trim().isLength({min: 1, max: 64})
+  , body('password', 'Invalid password').isString().isLength({min: 1, max: 256})
   ]
 , ldapLoginValidator: [
     body('username', 'Invalid username').not().isEmpty()

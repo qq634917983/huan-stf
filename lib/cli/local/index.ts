@@ -8,6 +8,7 @@ import type {CommandArgv} from '../../types/cli.js'
 import {prepareLocalIos} from '../../units/ios-provider/local.js'
 import cookieutil from '../../util/cookieutil.js'
 import {checkAdb, resolveAdbPath} from '../../util/adb-config.js'
+import {lanAddress} from '../../util/lan-address.js'
 
 var require = createRequire(import.meta.url)
 
@@ -203,9 +204,9 @@ var builder = function(yargs: Argv) {
     , default: 7400
     })
     .option('public-ip', {
-      describe: 'The IP or hostname to use in URLs.'
+      describe: 'The IP or hostname to use in URLs (defaults to the detected LAN IPv4 address).'
     , type: 'string'
-    , default: 'localhost'
+    , default: lanAddress()
     })
     .option('screen-reset', {
       describe: 'Go back to home screen and reset screen rotation ' +

@@ -120,7 +120,7 @@ export default function(options: PoorxyOptions) {
     })
   })
 
-  server.listen(options.port)
+  server.listen(options.port, '0.0.0.0')
   log.info('Listening on port %d', options.port)
   return server
 }

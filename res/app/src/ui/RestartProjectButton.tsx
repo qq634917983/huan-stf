@@ -3,12 +3,10 @@ import {ActionIcon, Tooltip} from '@mantine/core'
 import {notifications} from '@mantine/notifications'
 import {IconRefresh} from '@tabler/icons-react'
 import {api, csrfHeaders} from '@/core/api'
-import {isAdmin} from '@/core/app-state'
 
 const base = '/app/api/v1/project'
 
 export function RestartProjectButton() {
-  const admin = isAdmin()
   const [busy, setBusy] = useState(false)
   const mounted = useRef(true)
   useEffect(() => {
@@ -56,9 +54,9 @@ export function RestartProjectButton() {
   }
 
   return (
-    <Tooltip label={admin ? '重新启动项目' : '仅管理员可重新启动项目'}>
+    <Tooltip label='重新启动项目'>
       <ActionIcon variant='subtle' color='gray' size='lg' aria-label='重新启动项目'
-        className='stf-restart-project' disabled={!admin} loading={busy} onClick={restart}>
+        className='stf-restart-project' loading={busy} onClick={restart}>
         <IconRefresh size={18} />
       </ActionIcon>
     </Tooltip>

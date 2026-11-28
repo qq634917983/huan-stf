@@ -359,6 +359,7 @@ describe('Cookie SameSite and Secure configuration', function() {
     var authMock: typeof AuthMock
       , restoreDbIndex: (() => void) | undefined
       , restoreDbApi: (() => void) | undefined
+      , restoreLocalAccount: (() => void) | undefined
     var server: http.Server | null = null
     var port = 0
 
@@ -381,6 +382,12 @@ describe('Cookie SameSite and Secure configuration', function() {
         }
       })
 
+      const accountModule = new URL('../../lib/units/auth/local-account.js', import.meta.url)
+      restoreLocalAccount = mockModule(accountModule, {
+        authenticateLocalAccount: async(username: string, password: string) =>
+          username === 'testuser' && password === 'test-password' ?
+            {email: 'test@example.com', name: 'testuser'} : null
+      })
       authMock = (await importFresh(
         new URL('../../lib/units/auth/mock.js', import.meta.url)
       )).default
@@ -389,6 +396,7 @@ describe('Cookie SameSite and Secure configuration', function() {
     after(function() {
       restoreDbIndex?.()
       restoreDbApi?.()
+      restoreLocalAccount?.()
     })
 
     afterEach(function(done) {
@@ -503,7 +511,7 @@ describe('Cookie SameSite and Secure configuration', function() {
       var sigVal = sigCookie!.split(';')[0]
       var xsrfToken = xsrfCookie!.split(';')[0]!.split('=')[1]
 
-      var loginBody = JSON.stringify({name: 'testuser', email: 'test@example.com'})
+      var loginBody = JSON.stringify({username: 'testuser', password: 'test-password'})
       var postRes = await request({
         port: port
       , path: '/auth/api/v1/mock'
@@ -531,7 +539,7 @@ describe('Cookie SameSite and Secure configuration', function() {
       var xsrfCookie = findCookie(cookies, 'XSRF-TOKEN')
       var xsrfToken = xsrfCookie!.split(';')[0]!.split('=')[1]
 
-      var loginBody = JSON.stringify({name: 'testuser', email: 'test@example.com'})
+      var loginBody = JSON.stringify({username: 'testuser', password: 'test-password'})
       var postRes = await request({
         port: port
       , path: '/auth/api/v1/mock'

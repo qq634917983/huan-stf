@@ -24,6 +24,7 @@ import lifecycle from '../../util/lifecycle.js'
 import cookieutil, {type CookieUnitOptions} from '../../util/cookieutil.js'
 
 import dbapi from '../../db/api.js'
+import {authenticateLocalAccount} from './local-account.js'
 
 interface MockAuthOptions extends CookieUnitOptions {
   port: number
@@ -137,6 +138,25 @@ export default function(options: MockAuthOptions) {
     res.render('index')
   })
 
+  const attempts = new Map<string, {count: number, expires: number}>()
+  app.use('/auth/api/v1/mock', (req, res, next) => {
+    const now = Date.now()
+    for (const [ip, entry] of attempts) {
+      if (entry.expires <= now) {
+        attempts.delete(ip)
+      }
+    }
+    const ip = req.ip || 'unknown'
+    const entry = attempts.get(ip) || {count: 0, expires: now + 60000}
+    if (entry.count >= 10 || attempts.size > 10000) {
+      res.set('Retry-After', '60').status(429).json({success: false, error: 'TooManyAttempts'})
+      return
+    }
+    entry.count++
+    attempts.set(ip, entry)
+    next()
+  })
+
   app.post('/auth/api/v1/mock', requtil.validators.mockLoginValidator, function(
     req: express.Request
   , res: express.Response
@@ -147,20 +167,18 @@ export default function(options: MockAuthOptions) {
       case 'json':
         requtil.validate(req)
           .then(function() {
-            return dbapi.checkUserBeforeLogin(req.body)
+            return authenticateLocalAccount(req.body.username, req.body.password)
           })
-          .then(function(isValidCredential) {
-            if (!isValidCredential) {
+          .then(function(user) {
+            if (!user) {
               return Promise.reject('InvalidCredentialsError')
             }
-            return isValidCredential
-          })
-          .then(function() {
-            log.info('Authenticated "%s"', req.body.email)
+            log.info('Authenticated local account')
+            attempts.delete(req.ip || 'unknown')
             var token = jwtutil.encode({
               payload: {
-                email: req.body.email
-              , name: req.body.name
+                email: user.email
+              , name: user.name
               }
             , secret: options.secret
             , header: {
@@ -175,18 +193,17 @@ export default function(options: MockAuthOptions) {
                 })
               })
           })
-          .catch(requtil.ValidationError, function(err) {
+          .catch(requtil.ValidationError, function() {
             res.status(400)
               .json({
                 success: false
               , error: 'ValidationError'
-              , validationErrors: err.errors
               })
           })
           .catch(function(err) {
             if (err === 'InvalidCredentialsError') {
-              log.warn('Authentication failure for "%s"', req.body.email)
-              res.status(400)
+              log.warn('Local account authentication failed')
+              res.status(401)
                 .json({
                   success: false
                 , error: 'InvalidCredentialsError'

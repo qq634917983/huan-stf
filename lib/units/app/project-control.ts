@@ -13,8 +13,8 @@ export function projectControl(
     res.set('Cache-Control', 'no-store').json({instanceId, restarting, supported})
   })
   router.post('/restart', (req, res) => {
-    if ((req.user as {privilege?: string} | undefined)?.privilege !== 'admin') {
-      res.status(403).json({description: '只有管理员可以重新启动项目。'})
+    if (!req.user?.email) {
+      res.status(401).json({description: '请先登录后再重新启动项目。'})
       return
     }
     if (!supported) {

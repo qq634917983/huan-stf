@@ -25,6 +25,7 @@ var _argv = yargs(hideBin(process.argv))
     }
   })
   .command(require('./api/index.js'))
+  .command(require('./account/index.js'))
   .command(require('./app/index.js'))
   .command(require('./coordinator/index.js'))
   .command(require('./auth-ldap/index.js'))

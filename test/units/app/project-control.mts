@@ -11,7 +11,7 @@ describe('project restart control', function() {
   before(async function() {
     const app = express()
     app.use((req, _res, next) => {
-      req.user = {email: 'test@example.com'
+      req.user = {email: req.headers['x-test-role'] === 'anonymous' ? '' : 'test@example.com'
         , ...{privilege: req.headers['x-test-role'] || 'user'}}
       next()
     })
@@ -27,9 +27,11 @@ describe('project restart control', function() {
   })
   after((done) => server.close(done))
 
-  it('prevents regular users from restarting the project', async function() {
-    const response = await fetch(origin + '/local/restart', {method: 'POST'})
-    expect(response.status).to.equal(403)
+  it('prevents anonymous users from restarting the project', async function() {
+    const response = await fetch(origin + '/local/restart', {
+      method: 'POST', headers: {'x-test-role': 'anonymous'}
+    })
+    expect(response.status).to.equal(401)
     expect(restarts).to.equal(0)
   })
   it('reports unsupported deployments without stopping anything', async function() {
@@ -46,9 +48,9 @@ describe('project restart control', function() {
       instanceId: 'boot-one', restarting: false, supported: true
     })
   })
-  it('acknowledges an admin restart and rejects duplicate requests', async function() {
+  it('allows a regular logged-in user to restart and rejects duplicates', async function() {
     const response = await fetch(origin + '/local/restart', {
-      method: 'POST', headers: {'x-test-role': 'admin'}
+      method: 'POST', headers: {'x-test-role': 'user'}
     })
     expect(response.status).to.equal(202)
     expect(await response.json()).to.deep.equal({instanceId: 'boot-one'})

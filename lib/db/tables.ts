@@ -6,7 +6,10 @@ import r from 'rethinkdb'
 import type {DbTableSpec} from '../types/stf.js'
 
 export default {
-  users: {
+  localAccounts: {
+    primaryKey: 'username'
+  }
+  , users: {
     primaryKey: 'email'
   , indexes: {
       adbKeys: {

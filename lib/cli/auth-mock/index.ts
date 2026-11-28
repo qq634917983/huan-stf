@@ -7,7 +7,7 @@ var require = createRequire(import.meta.url)
 
 var command = 'auth-mock'
 
-var describe = 'Start a mock auth unit that accepts any user.'
+var describe = 'Start the local username/password authentication unit.'
 
 var builder = function(yargs: Argv) {
   var y = yargs

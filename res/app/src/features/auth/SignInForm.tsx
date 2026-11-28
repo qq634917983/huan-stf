@@ -14,7 +14,7 @@ import {
   , Title
   , Tooltip
 } from '@mantine/core'
-import {IconAlertCircle, IconLock, IconMail, IconUser} from '@tabler/icons-react'
+import {IconAlertCircle, IconLock, IconUser} from '@tabler/icons-react'
 import {api, ApiError} from '@/core/api'
 import {useContactEmail} from '@/core/contact'
 import {useTranslation} from '@/core/i18n'
@@ -24,8 +24,6 @@ import classes from './SignInForm.module.css'
 type Mode = 'mock' | 'ldap'
 
 type SignInError = 'invalid' | 'incorrect' | 'server' | null
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function SignInForm({mode}: {mode: Mode}) {
   const {t} = useTranslation()
@@ -37,30 +35,25 @@ export function SignInForm({mode}: {mode: Mode}) {
   const contactEmail = useContactEmail()
 
   const usernameError = touched.username && !username ?
-    t(mode === 'mock' ? 'Please enter your name' : 'Please enter your LDAP username') :
+    t(mode === 'mock' ? '请输入用户名' : 'Please enter your LDAP username') :
     null
 
   let secretError: string | null = null
   if (touched.secret) {
     if (!secret) {
-      secretError = t(mode === 'mock' ? 'Please enter your email' : 'Please enter your password')
-    }
-    else if (mode === 'mock' && !emailPattern.test(secret)) {
-      secretError = t('Please enter a valid email')
+      secretError = t('Please enter your password')
     }
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setTouched({username: true, secret: true})
-    if (!username || !secret || (mode === 'mock' && !emailPattern.test(secret))) {
+    if (!username.trim() || !secret) {
       setError('invalid')
       return
     }
     setSubmitting(true)
-    const body = mode === 'mock' ?
-      {name: username, email: secret} :
-      {username, password: secret}
+    const body = {username: username.trim(), password: secret}
     try {
       const response = await api.post<{redirect: string}>(`/auth/api/v1/${mode}`, body)
       setError(null)
@@ -107,8 +100,8 @@ export function SignInForm({mode}: {mode: Mode}) {
             )}
             <TextInput
               name='username'
-              label={mode === 'mock' ? t('Name') : t('LDAP Username')}
-              placeholder={mode === 'mock' ? t('Name') : t('LDAP Username')}
+              label={mode === 'mock' ? t('用户名') : t('LDAP Username')}
+              placeholder={mode === 'mock' ? t('用户名') : t('LDAP Username')}
               leftSection={<IconUser size={16} />}
               value={username}
               onChange={(event) => setUsername(event.currentTarget.value)}
@@ -121,25 +114,7 @@ export function SignInForm({mode}: {mode: Mode}) {
               required
               size='md'
             />
-            {mode === 'mock' ?
-              <TextInput
-                name='email'
-                type='email'
-                label={t('E-mail')}
-                placeholder={t('E-mail')}
-                leftSection={<IconMail size={16} />}
-                value={secret}
-                onChange={(event) => setSecret(event.currentTarget.value)}
-                onBlur={() => setTouched((state) => ({...state, secret: true}))}
-                error={secretError}
-                autoComplete='section-login email'
-                autoCapitalize='off'
-                autoCorrect='off'
-                spellCheck={false}
-                required
-                size='md'
-              /> :
-              <PasswordInput
+            <PasswordInput
                 name='password'
                 label={t('Password')}
                 placeholder={t('Password')}
@@ -151,7 +126,7 @@ export function SignInForm({mode}: {mode: Mode}) {
                 autoComplete='section-login current-password'
                 required
                 size='md'
-              />}
+              />
             <Button type='submit' size='md' variant='filled' fullWidth loading={submitting}>
               {t('Log In')}
             </Button>

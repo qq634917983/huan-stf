@@ -29,6 +29,7 @@ import appstoreIconMiddleware from './middleware/appstore-icons.js'
 import entryStatic from './middleware/entry-static.js'
 import {deviceConnections} from './device-connections.js'
 import {projectControl} from './project-control.js'
+import {accountManagement} from './account-management.js'
 
 import markdownServe from 'markdown-serve'
 
@@ -133,6 +134,7 @@ export default function(options: AppOptions) {
   })
 
   app.disable('x-powered-by')
+  app.use('/app/api/v1/accounts', accountManagement())
 
   app.use('/app/api/v1/project', projectControl(
     process.env.STF_LOCAL_RESTART === '1' && !!process.send
