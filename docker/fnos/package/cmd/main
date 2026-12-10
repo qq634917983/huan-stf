@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-data=${TRIM_APPVAR:?}
+data=${TRIM_PKGVAR:?}
 app=${TRIM_APPDEST:?}
 compose() {
     docker compose --project-name huanstf-fpk --env-file "$data/compose.env" -f "$app/docker/docker-compose.yaml" "$@"
