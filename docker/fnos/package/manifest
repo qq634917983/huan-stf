@@ -1,5 +1,5 @@
 appname = huanstf
-version = 1.0.0
+version = 1.0.1
 display_name = huan-stf
 desc = 局域网 Android 设备远程管理和控制
 platform = x86
