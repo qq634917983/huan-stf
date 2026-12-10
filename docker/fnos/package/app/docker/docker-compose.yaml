@@ -1,0 +1,51 @@
+services:
+  rethinkdb:
+    image: rethinkdb:2.4.2
+    pull_policy: never
+    restart: unless-stopped
+    command: rethinkdb --bind all --cache-size 256
+    volumes:
+      - database:/data
+    healthcheck:
+      test: [CMD, bash, -c, "echo > /dev/tcp/127.0.0.1/28015"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  stf:
+    image: local/huan-stf:1.0.0
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    user: "998:998"
+    group_add: ["0"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [stf, local, --public-ip, "${STF_PUBLIC_IP:?}", --port, "17100", --websocket-port, "17110", --provider-min-port, "17400", --provider-max-port, "17460"]
+    environment:
+      HOME: /state
+      STF_ADB_PATH: /opt/platform-tools/adb
+      STF_ADB_MDNS_FILE: /run/stf-adb-mdns/services
+      STF_TRUSTED_LAN_NO_LOGIN: "1"
+      STF_LOCAL_AUTH_SECRET: ${STF_AUTH_SECRET:?}
+      RETHINKDB_PORT_28015_TCP: tcp://rethinkdb:28015
+    volumes:
+      - ${STF_APP_DATA:?}/platform-tools:/opt/platform-tools:ro
+      - ${STF_APP_DATA:?}/state:/state
+      - ${STF_APP_DATA:?}/mdns:/run/stf-adb-mdns:ro
+      - /dev/bus/usb:/dev/bus/usb:ro
+    device_cgroup_rules:
+      - "c 189:* rw"
+    ports:
+      - "${STF_PUBLIC_IP}:17100:17100"
+      - "${STF_PUBLIC_IP}:17110:17110"
+      - "${STF_PUBLIC_IP}:17400-17460:17400-17460"
+    depends_on:
+      rethinkdb:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "require('http').get('http://127.0.0.1:17100/', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+volumes:
+  database:

@@ -3,32 +3,41 @@ import {Group, Table, UnstyledButton} from '@mantine/core'
 import {IconArrowDown, IconArrowUp} from '@tabler/icons-react'
 import type {Device} from '@/core/devices/types'
 import {useTranslation} from '@/core/i18n'
+import {DeviceRowActions} from './cells'
 import {columnDefinition, type CellContext} from './columns'
 import {sortEntries, type SortSetting} from './list-model'
 import classes from './DeviceList.module.css'
 
-const DeviceRow = memo(function DeviceRow({device, columnIds, context}: {
+const DeviceRow = memo(function DeviceRow({device, columnIds, context, onConnectionSettings, onDelete}: {
   device: Device
   columnIds: string[]
   context: CellContext
+  onConnectionSettings?: (device: Device) => void
+  onDelete?: (device: Device) => void
 }) {
+  const settingsColumn = columnIds.includes('state') ? 'state' : columnIds[0]
   return (
     <Table.Tr className={device.usable || device.state === 'automation' ? undefined : `device-not-usable ${classes.notUsable}`}>
       {columnIds.map((id) => (
         <Table.Td key={id} className={id === 'name' || id === 'operator' ? classes.wrapCell : undefined}>
-          {columnDefinition(id)?.render(device, context)}
+          {id !== 'state' && columnDefinition(id)?.render(device, context)}
+          {id === settingsColumn && (
+            <DeviceRowActions device={device} actions={context.actions} onConnectionSettings={onConnectionSettings} onDelete={onDelete} />
+          )}
         </Table.Td>
       ))}
     </Table.Tr>
   )
 })
 
-export function DeviceTable({devices, columnIds, sort, onSort, context}: {
+export function DeviceTable({devices, columnIds, sort, onSort, context, onConnectionSettings, onDelete}: {
   devices: Device[]
   columnIds: string[]
   sort: SortSetting
   onSort: (name: string, multiple: boolean) => void
   context: CellContext
+  onConnectionSettings?: (device: Device) => void
+  onDelete?: (device: Device) => void
 }) {
   const {t} = useTranslation()
   const entries = sortEntries(sort)
@@ -65,7 +74,7 @@ export function DeviceTable({devices, columnIds, sort, onSort, context}: {
       </Table.Thead>
       <Table.Tbody>
         {devices.map((device) => (
-          <DeviceRow key={device.serial} device={device} columnIds={columnIds} context={context} />
+          <DeviceRow key={device.serial} device={device} columnIds={columnIds} context={context} onConnectionSettings={onConnectionSettings} onDelete={onDelete} />
         ))}
       </Table.Tbody>
     </Table>

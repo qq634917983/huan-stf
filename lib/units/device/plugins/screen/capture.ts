@@ -7,9 +7,11 @@ import util from 'util'
 import syrup from '@devicefarmer/stf-syrup'
 
 import logger from '../../../../util/logger.js'
+import streamutil from '../../../../util/streamutil.js'
 import wire from '../../../../wire/index.js'
 import wireutil from '../../../../wire/util.js'
-import type {Duplex, Readable} from 'stream'
+import {Readable} from 'stream'
+import type {Duplex} from 'stream'
 import type Bluebird from 'bluebird'
 import adbSyrup from '../../support/adb.js'
 import routerSyrup from '../../support/router.js'
@@ -37,6 +39,7 @@ interface Storage {
 }
 
 interface Minicap {
+  grabber: string
   run(mode: string, cmd: string): Bluebird<Duplex>
 }
 
@@ -85,26 +88,40 @@ export default syrup.serial()
     plugin.capture = function() {
       log.info('Capturing screenshot')
 
-      var file = util.format('/data/local/tmp/minicap_%d.jpg', Date.now())
-      return minicap.run('minicap-apk', util.format(
-          '-P %s -s >%s', projectionFormat(), file))
+      // Vendor firmware prepends a status line to redirected stdout, which
+      // would corrupt a "minicap -s" image written through a shell redirect,
+      // and screencap fails on secure layers (e.g. the TV screensaver), so
+      // capture with minicap to shared storage and strip any leading junk
+      // before storing.
+      var file = util.format('/sdcard/stf_capture_%d.jpg', Date.now())
+      return minicap.run(minicap.grabber, util.format(
+          '-P %s -Q 80 -s >%s 2>/dev/null'
+        , projectionFormat()
+        , file
+        ))
+        .timeout(15000)
         .then(adb.util.readAll)
         .then(function() {
-          return adb.stat(options.serial, file)
+          return adb.pull(options.serial, file)
         })
-        .then(function(stats) {
-          if (stats.size === 0) {
+        .then(streamutil.readAll)
+        .then(function(data: Buffer) {
+          var offset = data[0] === 0xff ?
+            0 :
+            data.indexOf(Buffer.from([0xff, 0xd8, 0xff]))
+          if (offset < 0) {
+            throw new Error('Screenshot capture did not produce a JPEG image')
+          }
+          if (data.length - offset === 0) {
             throw new Error('Empty screenshot; possibly secure screen?')
           }
 
-          return adb.pull(options.serial, file)
-            .then(function(transfer) {
-              return storage.store('image', transfer, {
-                filename: util.format('%s.jpg', options.serial)
-              , contentType: 'image/jpeg'
-              , knownLength: stats.size
-              })
-            })
+          var image = offset === 0 ? data : data.subarray(offset)
+          return storage.store('image', Readable.from([image]), {
+            filename: util.format('%s.jpg', options.serial)
+          , contentType: 'image/jpeg'
+          , knownLength: image.length
+          })
         })
         .finally(function() {
           return adb.shell(options.serial, ['rm', '-f', file])

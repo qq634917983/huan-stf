@@ -1,0 +1,10 @@
+appname = huanstf
+version = 1.0.0
+display_name = huan-stf
+desc = 局域网 Android 设备远程管理和控制
+platform = x86
+source = thirdparty
+maintainer = qq634917983
+distributor = qq634917983
+desktop_uidir = ui
+desktop_applaunchname = huanstf.Application

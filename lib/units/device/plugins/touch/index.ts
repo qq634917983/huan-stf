@@ -3,6 +3,7 @@
 **/
 
 import util from 'util'
+import {createInterface} from 'node:readline'
 
 import Promise from 'bluebird'
 import syrup from '@devicefarmer/stf-syrup'
@@ -24,6 +25,10 @@ import adbSyrup from '../../support/adb.js'
 import routerSyrup from '../../support/router.js'
 import minitouchSyrup from '../../resources/minitouch.js'
 import flagsSyrup from '../util/flags.js'
+import propertiesSyrup from '../../support/properties.js'
+import streamutil from '../../../../util/streamutil.js'
+import pathutil from '../../../../util/pathutil.js'
+import type {Properties} from '../../../../types/device.js'
 
 type Adb = ReturnType<typeof import('../../../../util/adbutil.js').default>
 type Router = ReturnType<typeof import('../../../../wire/router.js').default>
@@ -46,6 +51,7 @@ export default syrup.serial()
   .dependency(minitouchSyrup)
   .dependency(flagsSyrup)
   .dependency(groupSyrup)
+  .dependency(propertiesSyrup)
   .define(function(
     options: TouchOptions
   , adb: Adb
@@ -53,6 +59,7 @@ export default syrup.serial()
   , minitouch: Minitouch
   , flags: Flags
   , group: GroupPlugin
+  , properties: Properties
   ) {
     var log = logger.createLogger('device:plugins:touch')
 
@@ -458,57 +465,56 @@ export default syrup.serial()
         , maxPressure: 0
         }
 
+        function readMatching(pattern: RegExp, expecting: string) {
+          function attempt(triesLeft: number): Promise<Buffer> {
+            return Promise.resolve(parser.readLine())
+              .then(function(chunk) {
+                if (pattern.test(chunk.toString())) {
+                  return chunk
+                }
+                // Some devices print unrelated notes (e.g. libevdev output)
+                // or a vendor shell wrapper prepends a status line before
+                // the banner. Skip those lines and keep looking.
+                log.info('Skipping unexpected output while expecting %s: "%s"'
+                , expecting
+                , chunk.toString().trim()
+                )
+                if (--triesLeft <= 0) {
+                  throw new Error(util.format(
+                    'Too many unexpected output lines, expecting %s'
+                  , expecting
+                  ))
+                }
+                return attempt(triesLeft)
+              })
+          }
+          return attempt(50)
+        }
+
         function readVersion() {
-          return parser.readLine()
+          return readMatching(/^v /, 'version line')
             .then(function(chunk) {
               var args = chunk.toString().split(/ /g)
-              switch (args[0]) {
-                case 'v':
-                  banner.version = Number(args[1])
-                  break
-                default:
-                  throw new Error(util.format(
-                    'Unexpected output "%s", expecting version line'
-                  , chunk
-                  ))
-              }
+              banner.version = Number(args[1])
             })
         }
 
         function readLimits() {
-          return parser.readLine()
+          return readMatching(/^\^ /, 'limits line')
             .then(function(chunk) {
               var args = chunk.toString().split(/ /g)
-              switch (args[0]) {
-                case '^':
-                  banner.maxContacts = args[1] as unknown as number
-                  banner.maxX = args[2] as unknown as number
-                  banner.maxY = args[3] as unknown as number
-                  banner.maxPressure = args[4] as unknown as number
-                  break
-                default:
-                  throw new Error(util.format(
-                    'Unknown output "%s", expecting limits line'
-                  , chunk
-                  ))
-              }
+              banner.maxContacts = args[1] as unknown as number
+              banner.maxX = args[2] as unknown as number
+              banner.maxY = args[3] as unknown as number
+              banner.maxPressure = args[4] as unknown as number
             })
         }
 
         function readPid() {
-          return parser.readLine()
+          return readMatching(/^\$ /, 'pid line')
             .then(function(chunk) {
               var args = chunk.toString().split(/ /g)
-              switch (args[0]) {
-                case '$':
-                  banner.pid = Number(args[1])
-                  break
-                default:
-                  throw new Error(util.format(
-                    'Unexpected output "%s", expecting pid line'
-                  , chunk
-                  ))
-              }
+              banner.pid = Number(args[1])
             })
         }
 
@@ -597,7 +603,145 @@ export default syrup.serial()
       })
     }
 
-    return startConsumer()
+    async function openAndroidTouch() {
+      const destination = '/data/data/com.android.shell/stf-touch.jar'
+      const transfer = await adb.push(options.serial,
+        pathutil.resource('common/android-touch/stf-touch.jar'), destination, 0o644)
+      await new Promise<void>((resolve, reject) => {
+        transfer.once('error', reject)
+        transfer.once('end', resolve)
+      }).timeout(10000)
+
+      const socket = await adb.shell(options.serial,
+        `CLASSPATH=${destination} exec app_process /system/bin StfTouch`).timeout(5000)
+      const output = createInterface({input: socket})
+      socket.on('error', error => log.warn('Android touchscreen connection error: %s', error.message))
+      try {
+        await new Promise<void>((resolve, reject) => {
+          output.on('line', line => {
+            if (line === 'STF_TOUCH_READY') {
+              resolve()
+            }
+            else if (line.startsWith('STF_TOUCH') || line.startsWith('Exception')) {
+              log.warn('Android touchscreen: %s', line)
+            }
+          })
+          output.once('close', () => reject(new Error('Android touchscreen helper closed before startup')))
+        }).timeout(5000)
+      }
+      catch (error) {
+        socket.destroy()
+        throw error
+      }
+
+      socket.once('close', () => {
+        if (!lifecycle.ending) {
+          log.warn('Android touchscreen connection closed')
+          lifecycle.fatal()
+        }
+      })
+      lifecycle.observe(() => { socket.end() })
+      return socket
+    }
+
+    // This TCL firmware presents its virtual input device as a pointer.
+    // Inject touchscreen gestures through Android's input service instead.
+    function startAndroidTouch() {
+      return adb.shell(options.serial, ['wm', 'size'])
+        .then(streamutil.readAll)
+        .timeout(5000)
+        .then(async function(output) {
+          const size = [...output.toString().matchAll(/(?:Physical|Override) size: (\d+)x(\d+)/g)].at(-1)
+          if (!size) {
+            throw new Error('Unable to determine touchscreen size')
+          }
+          const width = Number(size[1])
+          const height = Number(size[2])
+          const pixel = (value: number, limit: number) =>
+            Math.max(0, Math.min(limit - 1, Math.round(value * (limit - 1))))
+          const coordinates = (point: TouchPoint) => [
+            pixel(point.x, width), pixel(point.y, height)
+          ].map(String)
+          let gesture: {start: TouchPoint, end: TouchPoint, time: number} | undefined
+          let pending: Promise<unknown> = Promise.resolve()
+          const socket = await openAndroidTouch().catch(error => {
+            log.warn('Using per-gesture Android input: %s', (error as Error).message)
+            return null
+          })
+
+          function emit(action: number, point: TouchPoint) {
+            socket?.write(`${action} ${coordinates(point).join(' ')}\n`)
+          }
+
+          function reset() {
+            if (gesture) {
+              emit(3, gesture.end)
+              gesture = undefined
+            }
+          }
+
+          function send(args: string[]) {
+            pending = pending.then(() => adb.shell(options.serial, ['input', 'touchscreen', ...args])
+              .then(streamutil.readAll)
+              .timeout(5000))
+              .catch(error => log.warn('Android touchscreen input failed: %s', error.message))
+          }
+
+          log.info('Using %s Android touchscreen input (%dx%d)', socket ? 'persistent' : 'per-gesture', width, height)
+          return {
+            tap(point: TouchPoint) {
+              if (socket) {
+                emit(0, point)
+                emit(1, point)
+              }
+              else {
+                send(['tap', ...coordinates(point)])
+              }
+            },
+            touchDown(point: TouchContactPoint) {
+              if (point.contact === 0 && Number.isFinite(point.x) && Number.isFinite(point.y)) {
+                gesture = {start: point, end: point, time: Date.now()}
+                emit(0, point)
+              }
+            },
+            touchMove(point: TouchContactPoint) {
+              if (gesture && point.contact === 0 && Number.isFinite(point.x) && Number.isFinite(point.y)) {
+                gesture.end = point
+                emit(2, point)
+              }
+            },
+            touchUp(point: TouchContact) {
+              if (point.contact !== 0 || !gesture) {
+                return
+              }
+              if (socket) {
+                emit(1, gesture.end)
+                gesture = undefined
+                return
+              }
+              const from = coordinates(gesture.start)
+              const to = coordinates(gesture.end)
+              const duration = Math.max(50, Math.min(1500, Date.now() - gesture.time))
+              gesture = undefined
+              send(from.join() === to.join() && duration < 450 ?
+                ['tap', ...from] :
+                ['swipe', ...from, ...to, String(duration)])
+            },
+            touchCommit() {},
+            touchReset: reset,
+            touchFinish: reset,
+            on() {}
+          }
+        })
+    }
+
+    type InputConsumer = Pick<TouchConsumer, 'tap' | 'touchDown' | 'touchMove' |
+      'touchUp' | 'touchCommit' | 'touchReset' | 'touchFinish'> & {
+      on(event: 'error', listener: (error: Error) => void): unknown
+    }
+    const consumer: Promise<InputConsumer> = properties['ro.product.model'] === 'tcl_m7642' ?
+      startAndroidTouch() : startConsumer()
+    return consumer
       .then(function(touchConsumer) {
         const queue = new TouchGesture(() => touchConsumer.touchReset(), {
           report: error => log.warn(error.message)

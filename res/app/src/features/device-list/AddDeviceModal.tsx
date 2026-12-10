@@ -5,9 +5,14 @@ import {api} from '@/core/api'
 const base = '/app/api/v1/device-connections'
 type Result = {description?: string, pending?: boolean}
 
-export function AddDeviceModal({opened, onClose}: {opened: boolean, onClose: () => void}) {
-  const [mode, setMode] = useState('ip')
-  const [address, setAddress] = useState('')
+export function AddDeviceModal({opened, onClose, device}: {
+  opened: boolean
+  onClose: () => void
+  device?: {serial: string, enhancedName: string}
+}) {
+  const networkAddress = device?.serial.match(/^\d+(?:\.\d+){3}:\d+$/)?.[0] || ''
+  const [mode, setMode] = useState(device && !networkAddress ? 'usb' : 'ip')
+  const [address, setAddress] = useState(networkAddress)
   const [code, setCode] = useState('')
   const [connectAddress, setConnectAddress] = useState('')
   const [busy, setBusy] = useState(false)
@@ -90,7 +95,7 @@ export function AddDeviceModal({opened, onClose}: {opened: boolean, onClose: () 
   }
 
   return (
-    <Modal opened={opened} onClose={onClose} title='添加设备' centered size='lg'>
+    <Modal opened={opened} onClose={onClose} title={device ? `设置 · ${device.enhancedName}` : '添加设备'} centered size='lg'>
       <form onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -102,7 +107,7 @@ export function AddDeviceModal({opened, onClose}: {opened: boolean, onClose: () 
             , {value: 'pair', label: '配对码'}
             , {value: 'qr', label: '扫码连接'}
           ]} />
-          <Text size='sm' c='dimmed'>设备需连接服务器 USB，或与服务器处于可互通的局域网。连接后设备会自动出现在列表中。</Text>
+          <Text size='sm' c='dimmed'>设备需连接服务器 USB，或与服务器处于可互通的局域网。连接后设备会自动出现在列表中。{device && '更换 IP、端口或连接方式后，请使用列表中上线的设备。'}</Text>
           {mode === 'usb' && <Text size='sm'>将 Android 设备接入服务器 USB，开启开发者选项中的 USB 调试，并在手机上允许调试授权。点击下方按钮检测设备。</Text>}
           {(mode === 'ip' || mode === 'pair') && (
             <TextInput required label={mode === 'pair' ? '配对 IP 和端口' : '设备 IP 和连接端口'}

@@ -1,6 +1,7 @@
 import {memo, useState} from 'react'
 import {ActionIcon, Anchor, Button, Group, TextInput} from '@mantine/core'
 import {IconCheck, IconPencil, IconWorld, IconX} from '@tabler/icons-react'
+import {currentUser} from '@/core/user'
 import {statusNameAction} from '@/core/devices/enhance'
 import {updateDeviceNote} from '@/core/devices/store'
 import type {Device, DeviceBrowserApp} from '@/core/devices/types'
@@ -43,6 +44,25 @@ export const StatusButton = memo(function StatusButton({device, actions}: {
     </Button>
   )
 })
+
+export function DeviceRowActions({device, actions, onConnectionSettings, onDelete}: {
+  device: Device
+  actions: DeviceActions
+  onConnectionSettings?: (device: Device) => void
+  onDelete?: (device: Device) => void
+}) {
+  return (
+    <Group gap={4} wrap='nowrap' className={classes.rowActions}>
+      <StatusButton device={device} actions={actions} />
+      {onConnectionSettings && !device.ios && device.platform?.toLowerCase() !== 'ios' && (
+        <Button variant='subtle' size='compact-xs' onClick={() => onConnectionSettings(device)}>设置</Button>
+      )}
+      {onDelete && currentUser.privilege === 'admin' && (
+        <Button variant='subtle' color='red' size='compact-xs' onClick={() => onDelete(device)}>删除</Button>
+      )}
+    </Group>
+  )
+}
 
 export function NameLink({device, label, actions, userEmail}: {
   device: Device

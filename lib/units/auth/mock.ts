@@ -134,8 +134,26 @@ export default function(options: MockAuthOptions) {
       })
   })
 
-  app.get('/auth/mock/', function(req, res) {
-    res.render('index')
+  function sessionUrl(user: {email: string, name: string}) {
+    const token = jwtutil.encode({
+      payload: {email: user.email, name: user.name}
+    , secret: options.secret
+    , header: {exp: Date.now() + 24 * 3600 * 1000}
+    })
+    return urlutil.addParams(options.appUrl, {jwt: token})
+  }
+
+  app.get('/auth/mock/', function(req, res, next) {
+    if (process.env.STF_TRUSTED_LAN_NO_LOGIN !== '1') {
+      res.render('index')
+      return
+    }
+    dbapi.getRootGroup()
+      .then(group => {
+        res.set('Cache-Control', 'no-store')
+        res.redirect(sessionUrl(group.owner))
+      })
+      .catch(next)
   })
 
   const attempts = new Map<string, {count: number, expires: number}>()
@@ -175,23 +193,7 @@ export default function(options: MockAuthOptions) {
             }
             log.info('Authenticated local account')
             attempts.delete(req.ip || 'unknown')
-            var token = jwtutil.encode({
-              payload: {
-                email: user.email
-              , name: user.name
-              }
-            , secret: options.secret
-            , header: {
-                exp: Date.now() + 24 * 3600 * 1000
-              }
-            })
-            res.status(200)
-              .json({
-                success: true
-              , redirect: urlutil.addParams(options.appUrl, {
-                  jwt: token
-                })
-              })
+            res.status(200).json({success: true, redirect: sessionUrl(user)})
           })
           .catch(requtil.ValidationError, function() {
             res.status(400)

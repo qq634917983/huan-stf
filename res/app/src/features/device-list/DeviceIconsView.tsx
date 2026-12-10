@@ -4,7 +4,7 @@ import {IconBattery2, IconUser} from '@tabler/icons-react'
 import {createControl} from '@/core/control'
 import type {Device} from '@/core/devices/types'
 import {controlHref, type DeviceActions} from './device-actions'
-import {StatusButton} from './cells'
+import {DeviceRowActions} from './cells'
 import {DeviceContextMenu} from './DeviceContextMenu'
 import {DeviceImage} from '@/ui/DeviceImage'
 import {IosHealthBadge} from '@/ui/IosDeviceHealth'
@@ -30,9 +30,11 @@ function TileMeta({device}: {device: Device}) {
   )
 }
 
-const DeviceTile = memo(function DeviceTile({device, actions}: {
+const DeviceTile = memo(function DeviceTile({device, actions, onConnectionSettings, onDelete}: {
   device: Device
   actions: DeviceActions
+  onConnectionSettings?: (device: Device) => void
+  onDelete?: (device: Device) => void
 }) {
   const [pending, setPending] = useState(false)
   const control = useMemo(() => (device.using ? createControl(device, device.channel) : null), [device])
@@ -77,7 +79,7 @@ const DeviceTile = memo(function DeviceTile({device, actions}: {
         <IosHealthBadge device={device} />
       </div>
       <div className={classes.tileFooter}>
-        <StatusButton device={device} actions={actions} />
+        <DeviceRowActions device={device} actions={actions} onConnectionSettings={onConnectionSettings} onDelete={onDelete} />
         {device.owner && (
           <Group gap={4} wrap='nowrap' className={classes.owner}>
             <IconUser size={12} />
@@ -104,10 +106,15 @@ const DeviceTile = memo(function DeviceTile({device, actions}: {
   )
 })
 
-export function DeviceIconsView({devices, actions}: {devices: Device[], actions: DeviceActions}) {
+export function DeviceIconsView({devices, actions, onConnectionSettings, onDelete}: {
+  devices: Device[]
+  actions: DeviceActions
+  onConnectionSettings?: (device: Device) => void
+  onDelete?: (device: Device) => void
+}) {
   return (
     <ul className={`devices-icon-view ${classes.grid}`}>
-      {devices.map((device) => <DeviceTile key={device.serial} device={device} actions={actions} />)}
+      {devices.map((device) => <DeviceTile key={device.serial} device={device} actions={actions} onConnectionSettings={onConnectionSettings} onDelete={onDelete} />)}
     </ul>
   )
 }

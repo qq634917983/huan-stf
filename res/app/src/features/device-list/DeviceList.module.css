@@ -202,7 +202,7 @@
 .tileFooter {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 6px;
   margin-top: auto;
   padding: 8px var(--mantine-spacing-sm);
@@ -227,8 +227,8 @@
   background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
 }
 
-.tileFooter > :first-child {
-  flex: none;
+.rowActions {
+  width: max-content;
 }
 
 .owner {

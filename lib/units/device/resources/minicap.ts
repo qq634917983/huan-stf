@@ -93,7 +93,10 @@ export default syrup.serial()
     , apk: new Resource({
         src: pathutil.match([pathutil.module(
           '@devicefarmer/minicap-prebuilt/prebuilt/noarch/minicap.apk')])
-      , dest: ['/data/local/tmp/minicap.apk']
+      , dest: [
+          '/data/local/tmp/minicap.apk'
+        , '/data/data/com.android.shell/minicap.apk'
+        ]
       , comm: 'minicap.apk'
       , mode: 0o755
       })
@@ -124,11 +127,16 @@ export default syrup.serial()
       log.info('Installing "%s" as "%s"', res.src, res.dest)
 
       function checkExecutable(res: Resource) {
-        return adb.stat(options.serial, res.dest)
+        // ADB sync can see files the device shell cannot access.
+        return adb.shell(options.serial, 'test -r ' + res.dest +
+          ' && test -x ' + res.dest + ' && echo STF_RESOURCE_ACCESSIBLE')
+          .then(streamutil.readAll)
           .timeout(5000)
-          .then(function(stats) {
-            // Can't use fs.constants.S_IXUSR due to differences on Windows.
-            return (stats.mode & 0x40) === 0x40
+          .then(function(output) {
+            return output.toString().split(/\r?\n/).includes('STF_RESOURCE_ACCESSIBLE')
+          })
+          .catch(function() {
+            return false
           })
       }
 

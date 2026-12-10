@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+data=${TRIM_APPVAR:?}
+app=${TRIM_APPDEST:?}
+compose() {
+    docker compose --project-name huanstf-fpk --env-file "$data/compose.env" -f "$app/docker/docker-compose.yaml" "$@"
+}
+
+case "${1:-}" in
+start)
+    install -d -m 755 "$data" "$data/mdns"
+    install -d -o 998 -g 998 -m 700 "$data/state"
+    if ! docker image inspect local/huan-stf:1.0.0 rethinkdb:2.4.2 >/dev/null 2>&1; then
+        docker load -i "$app/docker/images.tar.gz"
+    fi
+    if [ ! -x "$data/platform-tools/adb" ]; then
+        temporary=$(mktemp -d)
+        trap 'rm -r "$temporary"' EXIT
+        curl -fLsS --retry 2 -o "$temporary/platform-tools.zip" https://dl.google.com/android/repository/platform-tools-latest-linux.zip
+        install -d -m 755 "$data/platform-tools"
+        unzip -p "$temporary/platform-tools.zip" platform-tools/adb > "$temporary/adb"
+        install -m 755 "$temporary/adb" "$data/platform-tools/adb"
+    fi
+    lan_ip=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}')
+    test -n "$lan_ip"
+    umask 077
+    if [ ! -s "$data/session-secret" ]; then
+        openssl rand -hex 32 > "$data/session-secret"
+    fi
+    printf 'STF_APP_DATA=%s\nSTF_PUBLIC_IP=%s\nSTF_AUTH_SECRET=%s\n' \
+        "$data" "$lan_ip" "$(cat "$data/session-secret")" > "$data/compose.env"
+    compose up -d --wait --wait-timeout 90
+    if command -v avahi-browse >/dev/null && command -v start-stop-daemon >/dev/null; then
+        start-stop-daemon --start --background --make-pidfile --pidfile "$data/mdns.pid" \
+            --startas /bin/sh -- "$app/bin/adb-mdns-cache.sh" "$data/mdns"
+    fi
+    ;;
+stop)
+    if [ -s "$data/mdns.pid" ]; then
+        start-stop-daemon --stop --pidfile "$data/mdns.pid" --remove-pidfile || true
+    fi
+    if [ -s "$data/compose.env" ]; then compose down; fi
+    ;;
+status)
+    [ -s "$data/compose.env" ] || exit 3
+    container=$(compose ps -q stf)
+    [ -n "$container" ] || exit 3
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "$container")" = healthy ] || exit 3
+    ;;
+*) exit 1 ;;
+esac

@@ -4,6 +4,10 @@ import {DeviceImage, deviceImageUrl} from '@/ui/DeviceImage'
 import {useDebouncedValue, useReducedMotion} from '@mantine/hooks'
 import {IconLayoutGrid, IconList, IconPlus, IconSearch, IconSitemap} from '@tabler/icons-react'
 import {AddDeviceModal} from './AddDeviceModal'
+import {api} from '@/core/api'
+import {devicesApi} from '@/core/devices-api'
+import {openGenericModal} from '@/ui/modals'
+import {notifyFailure} from '@/ui/notify'
 import {useDateFormat} from '@/core/date-format'
 import {useDevices} from '@/core/devices/store'
 import type {Device} from '@/core/devices/types'
@@ -49,9 +53,31 @@ export default function DeviceListPage() {
   const [photo, setPhoto] = useState<Device | null>(null)
   const [customizeOpened, setCustomizeOpened] = useState(false)
   const [addOpened, setAddOpened] = useState(false)
+  const [connectionDevice, setConnectionDevice] = useState<Device | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion(undefined, {getInitialValueInEffect: false})
+
+  async function deleteDevice(device: Device) {
+    if (!await openGenericModal({
+      type: 'Warning'
+      , message: `删除设备「${device.enhancedName}」？仍连着的 USB 设备在重新插拔后会再次出现。`
+      , cancel: true
+    })) {
+      return
+    }
+    try {
+      if (device.present && /^\d+(?:\.\d+){3}:\d+$/.test(device.serial)) {
+        await api.post('/app/api/v1/device-connections/disconnect', {address: device.serial})
+      }
+      await devicesApi.removeDevice(encodeURIComponent(device.serial), {
+        present: 'Any', booked: 'Any', annotated: 'Any', controlled: 'Any'
+      })
+    }
+    catch (error) {
+      notifyFailure(error, '删除设备失败')
+    }
+  }
 
   usePageTitle(t('Devices'))
 
@@ -135,8 +161,10 @@ export default function DeviceListPage() {
             sort={sort}
             onSort={(name, multiple) => setStoredSort(nextSort(sort, name, multiple))}
             context={context}
+            onConnectionSettings={setConnectionDevice}
+            onDelete={deleteDevice}
           /> :
-          <DeviceIconsView devices={sorted} actions={actions} />}
+          <DeviceIconsView devices={sorted} actions={actions} onConnectionSettings={setConnectionDevice} onDelete={deleteDevice} />}
         {!filtered.length && (
           <NothingToShow message={t('No results')} icon={<IconSearch size={30} />} />
         )}
@@ -258,6 +286,9 @@ export default function DeviceListPage() {
         )}
       </Modal>
       <AddDeviceModal opened={addOpened} onClose={() => setAddOpened(false)} />
+      {connectionDevice && (
+        <AddDeviceModal key={connectionDevice.serial} opened device={connectionDevice} onClose={() => setConnectionDevice(null)} />
+      )}
     </div>
   )
 }

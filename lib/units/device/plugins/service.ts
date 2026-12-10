@@ -287,11 +287,26 @@ export default syrup.serial()
     // So, we should be good to go.
     function openService() {
       log.info('Launching service')
-      return callService(util.format(
+      const intent = util.format(
         "-a '%s' -n '%s'"
         , apk.startIntent.action
         , apk.startIntent.component
-      ))
+      )
+      return callService(intent)
+        .catch(function(error) {
+          if (!/Not found; no service started/i.test(error.message)) {
+            throw error
+          }
+          log.warn('STFService unavailable; enabling the package and retrying startup')
+          return adb.shell(options.serial, [
+            'am', 'force-stop', '--user', '0', apk.pkg
+          ])
+            .then(streamutil.readAll)
+            .then(() => adb.shell(options.serial, ['pm', 'enable', '--user', '0', apk.pkg]))
+            .then(streamutil.readAll)
+            .timeout(5000)
+            .then(() => callService(intent))
+        })
         .then(function() {
           return devutil.waitForLocalSocket(adb, options.serial, service.sock)
             .timeout(15000)

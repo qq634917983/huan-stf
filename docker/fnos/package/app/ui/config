@@ -1,0 +1,13 @@
+{
+  ".url": {
+    "huanstf.Application": {
+      "title": "huan-stf",
+      "icon": "images/icon_{0}.png",
+      "type": "url",
+      "protocol": "http",
+      "port": "17100",
+      "url": "/",
+      "allUsers": false
+    }
+  }
+}
