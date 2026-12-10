@@ -21,6 +21,8 @@ start)
         unzip -p "$temporary/platform-tools.zip" platform-tools/adb > "$temporary/adb"
         install -m 755 "$temporary/adb" "$data/platform-tools/adb"
     fi
+    chown 998:998 "$data/platform-tools" "$data/platform-tools/adb"
+    chmod 755 "$data/platform-tools" "$data/platform-tools/adb"
     lan_ip=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}')
     test -n "$lan_ip"
     umask 077
@@ -31,7 +33,8 @@ start)
         "$data" "$lan_ip" "$(cat "$data/session-secret")" > "$data/compose.env"
     compose up -d --wait --wait-timeout 90
     if command -v avahi-browse >/dev/null && command -v start-stop-daemon >/dev/null; then
-        start-stop-daemon --start --background --make-pidfile --pidfile "$data/mdns.pid" \
+        umask 022
+        start-stop-daemon --start --oknodo --background --make-pidfile --pidfile "$data/mdns.pid" \
             --startas /bin/sh -- "$app/bin/adb-mdns-cache.sh" "$data/mdns"
     fi
     ;;
